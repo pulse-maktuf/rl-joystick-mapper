@@ -599,7 +599,7 @@ internal sealed class MainForm : Form
         Option("Minimize to tray", "Minimizing hides the window next to the clock. Double-click the icon to bring it back.",
             s => s.MinimizeToTray, on => current.MinimizeToTray = on);
         page.Controls.Add(SectionTitle("Performance", 18));
-        Option("Low CPU mode", "Uses about a third of a CPU core instead of a full one, but now and then an input arrives a few ms late. Leave it off for the most consistent input; turn it on for laptops on battery.",
+        Option("Low CPU mode", "Uses less of your processor, but inputs can arrive a fraction of a millisecond late. Leave it off for the most consistent input; turn it on for laptops on battery.",
             s => s.LowCpuMode, on => current.LowCpuMode = on);
         page.Resize += (_, _) => { foreach (var hint in hints) hint.MaximumSize = new Size(Math.Min(560, Math.Max(150, page.ClientSize.Width - 80)), 0); };
         return page;

@@ -36,7 +36,8 @@ The latest release also includes a source ZIP and a standalone interactive visua
 
 **Performance**
 - The virtual controller is only updated when the input actually changes (plus a refresh twice a second), saving up to ~1000 driver calls a second while the stick is still.
-- Optional **Low CPU mode** uses a high-resolution timer instead of a busy wait (about a third of a core instead of a full core, with occasional late inputs, so it's off by default).
+- Between polls, the input thread sleeps on a high-resolution timer at high priority instead of waiting actively. It uses about half a core instead of a full one at 1000 Hz, and a busy program can no longer hold inputs back.
+- Optional **Low CPU mode** sleeps longer still. Inputs can arrive a fraction of a millisecond late, so it's off by default.
 - The live picture draws in under 3 ms per frame, even with a full trail.
 
 **New fresh-install defaults**: Axial, 5% deadzone, 15% X/Y snap width, 95% outer deadzone, 0.05 center blend, Square output on at 100%. Existing settings files are kept as they are.

@@ -57,6 +57,8 @@ internal sealed class Runner
     {
         IntPtr js = IntPtr.Zero;
         bool sdl = false;
+        var thread = Thread.CurrentThread;
+        var oldPriority = thread.Priority;
         try
         {
             // SDL XInput backend remains accessible to a HidHide-whitelisted process.
@@ -89,6 +91,9 @@ internal sealed class Runner
             for (int i = 0, n = 0; i < Sdl.SDL_NumJoysticks(); i++)
                 if (!Sdl.Virtual(Sdl.Guid(i)) && n++ == cfg.ControllerIndex) { guid = Sdl.Guid(i); break; }
             status($"Running: {name}");
+            // The game and other programs must not delay input. The loop sleeps between
+            // polls, so it gives the core back most of the time.
+            thread.Priority = ThreadPriority.Highest;
             using var wait = new PrecisionWait();
             var clock = Stopwatch.StartNew();
             long next = clock.ElapsedTicks;
@@ -149,10 +154,7 @@ internal sealed class Runner
                 { output.Send(report); last = report; lastSent = now; }
                 long period = Stopwatch.Frequency / cfg.PollRateHz;
                 next += period;
-                long remaining = next - clock.ElapsedTicks;
-                if (remaining > Stopwatch.Frequency / 500) token.WaitHandle.WaitOne((int)(remaining * 1000 / Stopwatch.Frequency) - 1);
-                if (cfg.LowCpuMode) wait.Until(clock, next, token);
-                else while (clock.ElapsedTicks < next && !token.IsCancellationRequested) Thread.SpinWait(32); // most precise
+                wait.Until(clock, next, cfg.LowCpuMode ? PrecisionWait.LowCpuMargin : PrecisionWait.PreciseMargin, token);
                 if (clock.ElapsedTicks - next > period) next = clock.ElapsedTicks; // no catch-up burst
             }
         }
@@ -162,6 +164,7 @@ internal sealed class Runner
             if (js != IntPtr.Zero) Sdl.SDL_JoystickClose(js);
             if (sdl) Sdl.SDL_Quit();
             output.Neutralize();
+            thread.Priority = oldPriority; // This is a shared pool thread.
         }
     }
 }

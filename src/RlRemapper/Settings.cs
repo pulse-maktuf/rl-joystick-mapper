@@ -176,7 +176,7 @@ public sealed class Settings
     [Description("How many times per second the controller is read and sent to the game (50–1000). 1000 gives the lowest delay. Lower values use less CPU.")]
     public int PollRateHz { get; set; } = 1000;
     [Category("App")][DisplayName("Low CPU mode")]
-    [Description("Sleeps between updates instead of waiting actively. Uses far less CPU (about a third of one core instead of a full core at 1000 Hz), but in testing about one update every couple of seconds arrived 1–9 ms late. Leave off for the most consistent input; turn on for laptops on battery or CPU-limited games.")]
+    [Description("Sleeps longer between updates. Uses less CPU, but updates can arrive a fraction of a millisecond late. Leave off for the most consistent input; turn on for laptops on battery or CPU-limited games.")]
     public bool LowCpuMode { get; set; }
     [Category("App")][DisplayName("Start remapping when the app opens")]
     [Description("Starts remapping automatically as soon as RL Remapper opens.")]

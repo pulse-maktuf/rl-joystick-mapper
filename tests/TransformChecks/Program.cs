@@ -60,3 +60,4 @@ SquareStrengthChecks.Run();
 TriggerTurboChecks.Run();
 DiagonalSnapChecks.Run();
 SensitivityChecks.Run();
+PrecisionWaitChecks.Run();

@@ -16,14 +16,17 @@ internal sealed class PrecisionWait : IDisposable
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
 
-    /// <summary>How early to wake before the deadline, then spin. Covers timer wake-up jitter.</summary>
-    public static long SpinMargin = Stopwatch.Frequency * 6 / 10_000; // 0.6 ms: measured to keep 99% of polls within ~1 µs
+    // How early to wake before the deadline, then spin. Covers timer wake-up jitter.
+    // Both rely on the caller running at ThreadPriority.Highest: at normal priority,
+    // a busy program on the same core can hold the thread back for 30 ms or more.
+    public static readonly long PreciseMargin = Stopwatch.Frequency * 6 / 10_000; // 0.6 ms: 99% of polls within ~0.05 ms
+    public static readonly long LowCpuMargin = Stopwatch.Frequency * 3 / 10_000;  // 0.3 ms: 99% of polls within ~0.4 ms
     readonly IntPtr timer = CreateWaitableTimerExW(IntPtr.Zero, null, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     public bool HighResolution => timer != IntPtr.Zero;
 
-    public void Until(Stopwatch clock, long deadline, CancellationToken token)
+    public void Until(Stopwatch clock, long deadline, long margin, CancellationToken token)
     {
-        long sleep = deadline - clock.ElapsedTicks - SpinMargin;
+        long sleep = deadline - clock.ElapsedTicks - margin;
         if (timer != IntPtr.Zero && sleep > 0)
         {
             long due = -(sleep * 10_000_000 / Stopwatch.Frequency); // negative = relative, 100 ns units
