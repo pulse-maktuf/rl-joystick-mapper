@@ -103,6 +103,20 @@ internal sealed class StickView : Control
     readonly Button zonesGame = Switch("Game"), zonesThumb = Switch("Thumb");
     bool zonesFollowThumb;
     FlowLayoutPanel zonesRow = null!;
+    // Paused while another program (the game) is in front: drawing 60 times a second behind it
+    // is wasted processor time. Only the picture stops; remapping runs on its own thread.
+    const int LiveInterval = 16, PausedInterval = 150;
+    bool paused;
+    /// <summary>True while one of this app's own windows is in front. Replaceable for previews and tests.</summary>
+    internal static Func<bool> AppInFront = () =>
+    {
+        IntPtr window = GetForegroundWindow();
+        if (window == IntPtr.Zero) return true; // briefly happens while switching windows
+        GetWindowThreadProcessId(window, out uint process);
+        return process == Environment.ProcessId;
+    };
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     Settings? drawnSettings; // redraw when settings change, even while remapping is off
 
     static Button Switch(string text)
@@ -136,6 +150,15 @@ internal sealed class StickView : Control
         UpdateLegend();
         timer.Tick += (_, _) => {
             var next = LiveStick.Read();
+            bool pause = next != null && !AppInFront();
+            if (pause != paused)
+            {
+                paused = pause;
+                timer.Interval = paused ? PausedInterval : LiveInterval;
+                trail.Clear(); seen = LiveStick.Count; // no jump across the gap when resuming
+                if (paused) { sample = null; UpdateLegend(); Invalidate(); }
+            }
+            if (paused) return;
             if (next != null) {
                 seen = LiveStick.ReadOutputs(seen, trail);
                 if (trail.Count > TrailPoints) trail.RemoveRange(0, trail.Count - TrailPoints);
@@ -202,6 +225,7 @@ internal sealed class StickView : Control
         }
         PointF At(double x, double y) => new(cx + (float)Math.Clamp(x, -1.2, 1.2) * radius, cy + (float)Math.Clamp(y, -1.2, 1.2) * radius);
         if (zones.Checked) DrawZones(g, cfg, boundary, cx, cy, radius, zonesFollowThumb);
+        if (paused) { DrawPaused(g, boundary, cx, cy); return; }
         if (sample is not { } s)
         {
             using var muted = new SolidBrush(Theme.Muted);
@@ -241,6 +265,22 @@ internal sealed class StickView : Control
             using var rawBrush = new SolidBrush(Theme.Muted);
             g.FillEllipse(rawBrush, raw.X - 7, raw.Y - 7, 14, 14);
         }
+    }
+
+    /// <summary>Dims the picture and says why it stopped, and that the controller still works.</summary>
+    static void DrawPaused(Graphics g, GraphicsPath boundary, float cx, float cy)
+    {
+        using (var dim = new SolidBrush(Color.FromArgb(190, Theme.Back))) g.FillPath(dim, boundary);
+        using (var bars = new SolidBrush(Theme.Text))
+        {
+            g.FillRectangle(bars, cx - 10, cy - 52, 7, 24);
+            g.FillRectangle(bars, cx + 3, cy - 52, 7, 24);
+        }
+        using var center = new StringFormat { Alignment = StringAlignment.Center };
+        using var text = new SolidBrush(Theme.Text);
+        using var muted = new SolidBrush(Theme.Muted);
+        g.DrawString("Stick view paused", Theme.Body, text, cx, cy - 16, center);
+        g.DrawString("Saves power for your game.\nYour controller still works.\nClick this window to resume.", Theme.Small, muted, cx, cy + 8, center);
     }
 
     /// <summary>

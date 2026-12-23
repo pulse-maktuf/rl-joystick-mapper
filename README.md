@@ -39,6 +39,7 @@ The latest release also includes a source ZIP and a standalone interactive visua
 - Between polls, the input thread sleeps on a high-resolution timer at high priority instead of waiting actively. It uses about half a core instead of a full one at 1000 Hz, and a busy program can no longer hold inputs back.
 - Optional **Low CPU mode** sleeps longer still. Inputs can arrive a fraction of a millisecond late, so it's off by default.
 - The live picture draws in under 3 ms per frame, even with a full trail.
+- The live picture pauses, dimmed with a short message, while another program such as the game is in front, and resumes when you return to the window. Remapping itself keeps running.
 
 **New fresh-install defaults**: Axial, 5% deadzone, 15% X/Y snap width, 95% outer deadzone, 0.05 center blend, Square output on at 100%. Existing settings files are kept as they are.
 
